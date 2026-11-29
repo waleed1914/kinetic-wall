@@ -1,0 +1,989 @@
+<title>CLIMORPH Circle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-bleed 3D exhibition hall, title block top-left, climate control dock bottom-left (bottom sheet on phones) */
+:root{
+  --bg:#0b0a09;
+  --fg:#ede6da;
+  --muted:#9a9184;
+  --accent:#e2b46e;
+  --glass:rgba(18,16,14,.72);
+  --line:rgba(237,230,218,.14);
+  --cell:rgba(237,230,218,.07);
+  --well:rgba(0,0,0,.28);
+  --display:"Archivo",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --body:"Archivo",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.hud{position:fixed;left:16px;top:calc(16px + env(safe-area-inset-top,0px));pointer-events:none;display:flex;flex-direction:column;gap:4px;max-width:calc(100% - 32px)}
+.hud h1{margin:0;font-family:var(--display);font-weight:900;font-stretch:112%;font-size:clamp(40px,7vw,84px);line-height:.86;letter-spacing:-.02em;text-wrap:balance}
+.hud .sub{margin:0;font-weight:300;font-size:clamp(20px,3vw,34px);line-height:1;letter-spacing:-.01em}
+.hud .spec{margin:10px 0 0;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums}
+.dock{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100% - 32px));background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.dock{max-height:calc(100% - 190px);overflow-y:auto;overscroll-behavior:contain}
+.modes{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.view{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.vlabel{font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.btns .tog{padding:7px 10px;font-size:12px}
+.btns .tog[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.buildspec{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.buildspec summary{cursor:pointer;font:500 11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--fg)}
+.buildspec dl{margin:10px 0 8px;display:flex;flex-direction:column;gap:8px}
+.buildspec dl div{display:grid;grid-template-columns:118px 1fr;gap:8px;align-items:baseline}
+.buildspec dt{font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+.buildspec dt i{width:10px;height:10px;border-radius:2px;flex:none;border:1px solid var(--line)}
+.buildspec dd{margin:0;font-size:12px;line-height:1.45;color:var(--muted);min-width:0}
+.brush button{min-width:40px;font-size:15px}
+.brush button[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(11,1fr);gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--well)}
+.cell{aspect-ratio:1;border-radius:50%;background:var(--cell);border:1px solid var(--line);position:relative;cursor:crosshair;overflow:hidden}
+.cell i{position:absolute;left:32%;top:32%;width:36%;height:36%;border-radius:50%;background:var(--accent);pointer-events:none;transition:transform .12s}
+.keys{display:flex;flex-wrap:wrap;gap:6px}
+.key{display:inline-flex;align-items:center;gap:6px;font:500 11px/1 var(--mono);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 10px;background:transparent;cursor:pointer;font-variant-numeric:tabular-nums}
+.key.on{border-color:var(--accent);color:var(--accent)}
+.key.live{background:var(--cell)}
+.key span[role=button]{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;color:var(--muted)}
+.key span[role=button]:hover{color:var(--fg);background:var(--cell)}
+.empty{font-size:12px;color:var(--muted);margin:0}
+.saverow{display:flex;gap:6px}
+.saverow input{flex:1;min-width:0;font:400 13px var(--body);color:var(--fg);background:var(--well);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.saverow input::placeholder{color:var(--muted)}
+.saved{display:flex;flex-direction:column;gap:4px}
+.saved h3{margin:4px 0 2px;font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.srow{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line)}
+.srow b{flex:1;min-width:0;font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow small{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.srow button{font:500 11px/1 var(--body);color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer}
+.srow button:hover{border-color:var(--accent);color:var(--accent)}
+.modes button{font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:8px;padding:9px 0;cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+.modes button:hover{color:var(--fg)}
+.modes button[aria-selected="true"]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-direction:column;gap:6px}
+.row label{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted);letter-spacing:.02em}
+.row output{font-family:var(--mono);color:var(--fg);font-size:12px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{font:500 12px/1 var(--body);color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer}
+.btns button:hover{border-color:var(--accent);color:var(--accent)}
+.hint{margin:0;font-size:12px;line-height:1.45;color:var(--muted);max-width:60ch}
+.readout{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--accent);border-top:1px solid var(--line);padding-top:10px;font-variant-numeric:tabular-nums;min-height:1.4em}
+@media (max-width:520px){
+  .dock{left:0;right:0;bottom:0;width:auto;border-radius:14px 14px 0 0;border-bottom:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+  .hud .spec{margin-top:6px}
+}
+.forms{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;pointer-events:auto}
+.forms a{font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:7px 11px;text-decoration:none;background:var(--glass)}
+.forms a:hover{color:var(--fg)}
+.forms a[aria-current="page"]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+</style>
+
+<canvas id="c" tabindex="0" aria-label="3D model of the CLIMORPH kinetic wall, circle form"></canvas>
+
+<header class="hud">
+  <h1>CLIMORPH</h1>
+  <p class="sub">Living with Climate</p>
+  <p class="spec">Circle form · Ø 1.5 ft concave disks · Wall 17 × 11 ft · 77 modules</p>
+  <nav class="forms" aria-label="Form"><a href="https://claude.ai/artifact/TUppv1fafogV6rHkqxhwXN" aria-current="page">Circle</a><a href="https://claude.ai/artifact/VoBN7gQ3SGWX6prwJHaceP">Square</a><a href="https://claude.ai/artifact/DJ1ijWdK6jee1hrFdoGyV5">Stoma</a></nav>
+</header>
+
+<section class="dock" aria-label="Climate controls">
+  <div class="view">
+    <span class="vlabel">Structure</span>
+    <div class="btns">
+      <button type="button" class="tog" id="tDisks" aria-pressed="true">Disks</button>
+      <button type="button" class="tog" id="tMech" aria-pressed="true">Motors</button>
+      <button type="button" class="tog" id="tExplode" aria-pressed="false">Explode</button>
+    </div>
+  </div>
+  <details class="buildspec" id="specBox">
+    <summary>Module build spec</summary>
+    <dl>
+      <div><dt><i style="background:#575c62"></i>Cage</dt><dd>18.5 × 18.9 × 5 in, 1 in square steel tube. Front and back rings joined by four corner ties.</dd></div>
+      <div><dt><i style="background:#8c96a0"></i>Pan motor</dt><dd>Sits on a mid shelf below centre and turns the yoke left and right.</dd></div>
+      <div><dt><i style="background:#c27a3a"></i>Yoke + tilt motor</dt><dd>U-bracket on the pan output. The tilt motor on its side turns the axle up and down.</dd></div>
+      <div><dt><i style="background:#d9dde1"></i>Through-axle</dt><dd>One shaft carries both disks, 10 in each side of centre. White and black always face opposite ways.</dd></div>
+      <div><dt><i style="background:#e0c27a"></i>Bolts</dt><dd>4 through the top face into the module above, 4 per side into neighbours. Unbolt to lift any unit out.</dd></div>
+      <div><dt><i style="background:#1c1d1f"></i>Base + cap</dt><dd>Steel sled with four outriggers and levelling feet; a cap channel ties the top row.</dd></div>
+    </dl>
+    <p class="hint">77 identical units, 11 wide × 7 high. Cage depth 5 in; about 22 in overall at the disk rims. Tilt limited to ±52° so the rims clear the cage.</p>
+  </details>
+  <div class="modes" role="tablist">
+    <button role="tab" data-mode="sun" aria-selected="true">Sun</button>
+    <button role="tab" data-mode="wind" aria-selected="false">Wind</button>
+    <button role="tab" data-mode="rain" aria-selected="false">Rain</button>
+    <button role="tab" data-mode="heat" aria-selected="false">Heat</button>
+    <button role="tab" data-mode="audience" aria-selected="false">Visitor</button>
+    <button role="tab" data-mode="compose" aria-selected="false">Compose</button>
+  </div>
+
+  <div class="panel" id="p-sun">
+    <div class="row"><label for="sunTime">Time of day <output id="sunTimeOut"></output></label>
+      <input type="range" id="sunTime" min="0" max="24" step="0.05" value="9.5"></div>
+    <div class="btns"><button id="sunPlay" type="button">Pause cycle</button></div>
+    <p class="hint">Each disk turns toward the sun by day and the moon by night, with a slight lag across the wall so the tracking reads as one slow wave.</p>
+  </div>
+
+  <div class="panel" id="p-wind" hidden>
+    <div class="row"><label for="windSpeed">Wind speed <output id="windSpeedOut"></output></label>
+      <input type="range" id="windSpeed" min="0" max="25" step="0.5" value="8"></div>
+    <div class="row"><label for="windDir">Wind from <output id="windDirOut"></output></label>
+      <input type="range" id="windDir" min="0" max="359" step="1" value="240"></div>
+    <p class="hint">Waves travel along the wall in the wind's direction. Gusts raise the amplitude; wind striking the face pushes the disks back.</p>
+  </div>
+
+  <div class="panel" id="p-rain" hidden>
+    <div class="row"><label for="rainRate">Rainfall <output id="rainRateOut"></output></label>
+      <input type="range" id="rainRate" min="0" max="50" step="1" value="18"></div>
+    <div class="row"><label for="rainSlant">Rain slant <output id="rainSlantOut"></output></label>
+      <input type="range" id="rainSlant" min="-40" max="40" step="1" value="12"></div>
+    <p class="hint">Disks tilt to shed water and dip when drops strike them, so heavier rain sets the whole surface trembling.</p>
+  </div>
+
+  <div class="panel" id="p-heat" hidden>
+    <div class="row"><label for="heatTemp">Air temperature <output id="heatTempOut"></output></label>
+      <input type="range" id="heatTemp" min="0" max="45" step="0.5" value="32"></div>
+    <p class="hint">The wall breathes. Hotter air deepens and quickens the breath, and drifting heat pockets glow and open the disks around them.</p>
+  </div>
+
+  <div class="panel" id="p-audience" hidden>
+    <div class="btns">
+      <button type="button" data-gesture="ripple">Ripple</button>
+      <button type="button" data-gesture="sweep">Sweep</button>
+      <button type="button" data-gesture="spiral">Spiral</button>
+    </div>
+    <p class="hint">Tap or drag across the wall to send a pulse, as a visitor would from the app. The wall keeps its own rhythm underneath. A tap adds a pulse in every mode.</p>
+  </div>
+
+  <div class="panel" id="p-compose" hidden>
+    <div class="btns brush" role="group" aria-label="Brush direction">
+      <button type="button" data-brush="up" aria-pressed="true" title="Face up">↑</button>
+      <button type="button" data-brush="down" aria-pressed="false" title="Face down">↓</button>
+      <button type="button" data-brush="left" aria-pressed="false" title="Face left">←</button>
+      <button type="button" data-brush="right" aria-pressed="false" title="Face right">→</button>
+      <button type="button" data-brush="flat" aria-pressed="false" title="Face forward">•</button>
+    </div>
+    <div class="row"><label for="tilt">Brush tilt <output id="tiltOut"></output></label>
+      <input type="range" id="tilt" min="5" max="50" step="1" value="35"></div>
+    <div class="grid" id="grid" role="group" aria-label="Pose editor, 11 by 7 disks, white side"></div>
+    <div class="btns">
+      <button type="button" data-fill="wave">Wave</button>
+      <button type="button" data-fill="rings">Rings</button>
+      <button type="button" data-fill="checker">Checker</button>
+      <button type="button" data-fill="invert">Invert</button>
+      <button type="button" data-fill="clear">Clear</button>
+    </div>
+    <div class="row"><label for="moveDur">Move to next keyframe <output id="moveDurOut"></output></label>
+      <input type="range" id="moveDur" min="0.5" max="8" step="0.5" value="2.5"></div>
+    <div class="btns">
+      <button type="button" id="addKey">Add keyframe</button>
+      <button type="button" id="updKey">Update selected</button>
+      <button type="button" id="playSeq">Play</button>
+    </div>
+    <div class="keys" id="keys"></div>
+    <div class="saverow">
+      <input type="text" id="seqName" placeholder="Name this movement" maxlength="40">
+      <button type="button" id="saveSeq" class="key">Save</button>
+    </div>
+    <div class="saved" id="saved"></div>
+    <p class="hint">Paint the direction each white disk should face, add it as a keyframe, then chain keyframes into a movement. The black side always faces the opposite way. Saved movements stay in this browser.</p>
+  </div>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+  // ---------- Wall spec (world units = feet) ----------
+  const W = 17, H = 11, COLS = 11, ROWS = 7, R = 0.75;
+  const PX = W / COLS, PY = H / ROWS, BASE = 0.7;
+  const CY = BASE + H / 2;
+  // module: 1 in square steel tube cage, 5 in deep; one through-axle carries both disks
+  const D = 5 / 12, TB = 1 / 12, ZF = 0.83, ZC = -ZF, BZ = ZC - ZF;
+  const MAXA = 0.9; // ±52°, rim clears the cage face
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Renderer / scene ----------
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b0a09);
+  scene.fog = new THREE.Fog(0x0b0a09, 34, 80);
+
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  camera.position.set(-13, 6.5, 17);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.target.set(0, CY, 0);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.minDistance = 7;
+  controls.maxDistance = 45;
+  controls.maxPolarAngle = Math.PI * 0.53;
+  controls.update();
+
+  // ---------- Hall ----------
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(220, 220),
+    new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: 0.22, metalness: 0.35 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // ceiling truss lights
+  const ceilDots = new THREE.InstancedMesh(
+    new THREE.CircleGeometry(0.22, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfff1dd }),
+    120
+  );
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+  let ci = 0;
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 10; j++) {
+    m4.compose(new THREE.Vector3(-55 + i * 10, 26, -40 + j * 8), q, new THREE.Vector3(1, 1, 1));
+    ceilDots.setMatrixAt(ci++, m4);
+  }
+  scene.add(ceilDots);
+
+  // background pillars
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.8 });
+  [[-14, -16], [10, -20], [24, -8], [-26, -4], [30, -26]].forEach(([x, z]) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(2.2, 26, 2.2), pillarMat);
+    p.position.set(x, 13, z);
+    scene.add(p);
+  });
+
+  // ---------- Base sled + top cap (modules stack on the sled) ----------
+  const steel = new THREE.MeshStandardMaterial({ color: 0x575c62, metalness: 0.7, roughness: 0.42 });
+  const sled = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, BASE - 0.3, D + 0.25), steel);
+  sled.position.set(0, 0.3 + (BASE - 0.3) / 2, ZC);
+  sled.castShadow = sled.receiveShadow = true;
+  scene.add(sled);
+  const footMat = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, metalness: 0.3, roughness: 0.7 });
+  [-W / 2, -W / 6, W / 6, W / 2].forEach(x => {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, 4.4), steel);
+    o.position.set(x, 0.175, ZC);
+    o.castShadow = o.receiveShadow = true;
+    scene.add(o);
+    [-2.0, 2.0].forEach(dz => {
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.05, 20), footMat);
+      f.position.set(x, 0.025, ZC + dz);
+      scene.add(f);
+    });
+  });
+  const topCap = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.14, D + 0.1), steel);
+  topCap.castShadow = true;
+  scene.add(topCap);
+
+  // floor uplights, both faces
+  const upMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  const spots = [];
+  [[1.15, 1.8, 0], [BZ - 1.15, BZ - 1.8, BZ]].forEach(([chipZ, lightZ, aimZ]) => {
+    for (let i = 0; i < 5; i++) {
+      const x = -W / 2 + 1.5 + i * (W - 3) / 4;
+      const chip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.18), upMat);
+      chip.position.set(x, 0.025, chipZ);
+      scene.add(chip);
+      const sp = new THREE.SpotLight(0xffc98a, 2.2, 22, 0.66, 0.85, 1.2);
+      sp.position.set(x, 0.6, lightZ);
+      sp.target.position.set(x * 0.95, CY + 1.5, aimZ);
+      scene.add(sp, sp.target);
+      spots.push(sp);
+    }
+  });
+
+  const hemi = new THREE.HemisphereLight(0xfff3e6, 0x1a1714, 0.38);
+  scene.add(hemi);
+
+  const sky = new THREE.DirectionalLight(0xffe4be, 1.2);
+  sky.castShadow = true;
+  sky.shadow.mapSize.set(2048, 2048);
+  Object.assign(sky.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 90 });
+  sky.shadow.bias = -0.0006;
+  sky.target.position.set(0, CY, 0);
+  scene.add(sky, sky.target);
+
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(1.2, 32, 16), new THREE.MeshBasicMaterial({ color: 0xffe3a8, fog: false }));
+  scene.add(orb);
+
+  // ---------- Disks ----------
+  const prof = [];
+  for (let i = 0; i <= 24; i++) { const r = R * i / 24; prof.push(new THREE.Vector2(r, 0.08 * (r / R) ** 2)); }
+  const dishGeo = new THREE.LatheGeometry(prof, 56);
+  dishGeo.rotateX(Math.PI / 2);
+  const rimGeo = new THREE.TorusGeometry(R, 0.016, 8, 56);
+  const whiteDisk = new THREE.MeshStandardMaterial({ color: 0xf4f1ec, metalness: 0.15, roughness: 0.34, side: THREE.DoubleSide });
+  const blackDisk = new THREE.MeshStandardMaterial({ color: 0x121110, metalness: 0.55, roughness: 0.28, side: THREE.DoubleSide });
+
+  // ---------- Face form (circle / square / stoma) ----------
+  const SHAPE = 'circle';
+  const poreDark = new THREE.MeshStandardMaterial({ color: 0x2a2623, roughness: 0.6, side: THREE.DoubleSide });
+  const poreLight = new THREE.MeshStandardMaterial({ color: 0xd6d0c6, roughness: 0.5, side: THREE.DoubleSide });
+  function lens(hh, hw) {
+    // vesica: two circular arcs meeting at top and bottom points
+    const Rv = (hh * hh + hw * hw) / (2 * hw), a = Math.atan2(hh, Rv - hw);
+    const s = new THREE.Shape();
+    s.absarc(hw - Rv, 0, Rv, -a, a, false);
+    s.absarc(Rv - hw, 0, Rv, Math.PI - a, Math.PI + a, false);
+    return s;
+  }
+  let faceGeo = null, poreGeo = null;
+  if (SHAPE === 'square') {
+    const h = 0.75 - 0.015, rr = 0.06, s = new THREE.Shape();
+    s.moveTo(-h + rr, -h); s.lineTo(h - rr, -h); s.quadraticCurveTo(h, -h, h, -h + rr);
+    s.lineTo(h, h - rr); s.quadraticCurveTo(h, h, h - rr, h);
+    s.lineTo(-h + rr, h); s.quadraticCurveTo(-h, h, -h, h - rr);
+    s.lineTo(-h, -h + rr); s.quadraticCurveTo(-h, -h, -h + rr, -h);
+    faceGeo = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 8 });
+  } else if (SHAPE === 'stoma') {
+    faceGeo = new THREE.ExtrudeGeometry(lens(0.735, 0.43), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 40 });
+    poreGeo = new THREE.ShapeGeometry(lens(0.44, 0.05), 24);
+  }
+  function buildFace(mat, poreMat) {
+    const g = new THREE.Group();
+    if (SHAPE === 'circle') {
+      const dish = new THREE.Mesh(dishGeo, mat);
+      dish.castShadow = dish.receiveShadow = true;
+      const rim = new THREE.Mesh(rimGeo, mat); rim.position.z = 0.08;
+      g.add(dish, rim);
+    } else {
+      const p = new THREE.Mesh(faceGeo, mat);
+      p.castShadow = p.receiveShadow = true;
+      g.add(p);
+      if (poreGeo) { const pore = new THREE.Mesh(poreGeo, poreMat); pore.position.z = 0.062; g.add(pore); }
+    }
+    return g;
+  }
+  const motorMat = new THREE.MeshStandardMaterial({ color: 0x8c96a0, metalness: 0.55, roughness: 0.35 });
+  const yokeMat = new THREE.MeshStandardMaterial({ color: 0xc27a3a, metalness: 0.4, roughness: 0.45 });
+  const axleMat = new THREE.MeshStandardMaterial({ color: 0xd9dde1, metalness: 0.9, roughness: 0.2 });
+  const boltMat = new THREE.MeshStandardMaterial({ color: 0xe0c27a, metalness: 0.85, roughness: 0.3 });
+
+  // merge simple geometries into one mesh (fewer draw calls)
+  function merge(list) {
+    const pos = [], nor = [];
+    list.forEach(([g, x = 0, y = 0, z = 0]) => {
+      const n = g.index ? g.toNonIndexed() : g;
+      n.translate(x, y, z);
+      pos.push(...n.attributes.position.array); nor.push(...n.attributes.normal.array);
+    });
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    return out;
+  }
+  const cylX = (r, l, s = 16) => { const g = new THREE.CylinderGeometry(r, r, l, s); g.rotateZ(Math.PI / 2); return g; };
+  const cylZ = (r, l, s = 16) => { const g = new THREE.CylinderGeometry(r, r, l, s); g.rotateX(Math.PI / 2); return g; };
+
+  // yaw stage: U-yoke + tilt motor (turns with pan)
+  const yokeGeo = merge([
+    [new THREE.BoxGeometry(0.34, 0.03, 0.14), 0, -0.085, 0],
+    [new THREE.BoxGeometry(0.03, 0.24, 0.14), -0.155, 0.02, 0],
+    [new THREE.BoxGeometry(0.03, 0.24, 0.14), 0.155, 0.02, 0],
+    [new THREE.CylinderGeometry(0.022, 0.022, 0.05, 10), 0, -0.12, 0],
+  ]);
+  const tiltGeo = merge([[cylX(0.075, 0.13, 20), 0.24, 0, 0], [cylX(0.05, 0.02, 20), 0.315, 0, 0]]);
+  // pitch stage: through-axle along depth + tilt cross-axle + disk hubs
+  const axleGeo = merge([
+    [cylZ(0.032, ZF * 2, 12), 0, 0, 0],
+    [cylX(0.026, 0.34, 12), 0, 0, 0],
+    [cylZ(0.09, 0.04, 20), 0, 0, ZF - 0.02],
+    [cylZ(0.09, 0.04, 20), 0, 0, -ZF + 0.02],
+  ]);
+
+  const disks = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const x = -W / 2 + PX * (c + 0.5), y = BASE + PY * (r + 0.5);
+    const mat = whiteDisk.clone(), bmat = blackDisk.clone();
+    const root = new THREE.Group();             // module centre, fixed to cage
+    const yawG = new THREE.Group();             // pan motor output
+    const pitchG = new THREE.Group();           // tilt motor output, carries both disks
+    root.add(yawG); yawG.add(pitchG);
+    const yoke = new THREE.Mesh(yokeGeo, yokeMat);
+    const tilt = new THREE.Mesh(tiltGeo, motorMat);
+    yawG.add(yoke, tilt);
+    const axle = new THREE.Mesh(axleGeo, axleMat);
+    pitchG.add(axle);
+    const fd = buildFace(mat, poreDark); fd.position.z = ZF;
+    const bd = buildFace(bmat, poreLight); bd.rotation.y = Math.PI; bd.position.z = -ZF;
+    pitchG.add(fd, bd);
+    root.position.set(x, y, ZC);
+    scene.add(root);
+    disks.push({
+      root, yawG, pitchG, mat, bmat, x, y, r, c,
+      discMeshes: [fd, bd], mechMeshes: [yoke, tilt, axle],
+      u: (c / (COLS - 1)) * 2 - 1, v: (r / (ROWS - 1)) * 2 - 1,
+      yaw: 0, pitch: 0, vy: 0, vp: 0, glow: 0
+    });
+  }
+  const diskAt = (r, c) => disks[r * COLS + c];
+
+  // ---------- Module cages (instanced) ----------
+  const NM = ROWS * COLS, GAP = 0.01;
+  const mkI = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+  const iH = mkI(new THREE.BoxGeometry(PX - 2 * GAP, TB, TB), steel, NM * 4);
+  const iV = mkI(new THREE.BoxGeometry(TB, PY - 2 * GAP - 2 * TB, TB), steel, NM * 4);
+  const iZ = mkI(new THREE.BoxGeometry(TB, TB, D - 2 * TB), steel, NM * 4);
+  const iShelf = mkI(new THREE.BoxGeometry(PX - 2 * GAP - 2 * TB, 0.04, D - 2 * TB), steel, NM);
+  const iPan = mkI(new THREE.CylinderGeometry(0.085, 0.085, 0.15, 20), motorMat, NM);
+  const boltV = new THREE.CylinderGeometry(0.032, 0.032, 0.03, 6);
+  const boltH = new THREE.CylinderGeometry(0.032, 0.032, 0.03, 6); boltH.rotateZ(Math.PI / 2);
+  const iBv = mkI(boltV, boltMat, NM * 4), iBh = mkI(boltH, boltMat, NM * 8);
+  const cageMeshes = [iH, iV, iZ, iShelf, iBv, iBh];
+  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1);
+  const put = (im, k, x, y, z) => { _m.compose(_p.set(x, y, z), _q, _s); im.setMatrixAt(k, _m); };
+  function placeModules(g) {
+    const hz = D / 2 - TB / 2, ex = PX / 2 - GAP - TB / 2, ey = PY / 2 - GAP - TB / 2;
+    const hx = PX / 2 - GAP, hy = PY / 2 - GAP;
+    disks.forEach((d, i) => {
+      const cx = d.x + (d.c - (COLS - 1) / 2) * g, cy = d.y + d.r * g, cz = ZC;
+      let k = i * 4;
+      [[cy + ey, cz + hz], [cy - ey, cz + hz], [cy + ey, cz - hz], [cy - ey, cz - hz]].forEach(([y, z], j) => put(iH, k + j, cx, y, z));
+      [[cx - ex, cz + hz], [cx + ex, cz + hz], [cx - ex, cz - hz], [cx + ex, cz - hz]].forEach(([x, z], j) => put(iV, k + j, x, cy, z));
+      [[cx - ex, cy + ey], [cx + ex, cy + ey], [cx - ex, cy - ey], [cx + ex, cy - ey]].forEach(([x, y], j) => put(iZ, k + j, x, y, cz));
+      put(iShelf, i, cx, cy - 0.3, cz);
+      put(iPan, i, cx, cy - 0.205, cz);
+      // top-face bolts (vertical) into the module above
+      [[-PX * 0.25, hz], [PX * 0.25, hz], [-PX * 0.25, -hz], [PX * 0.25, -hz]].forEach(([dx, dz], j) => put(iBv, k + j, cx + dx, cy + hy + 0.015, cz + dz));
+      // side-face bolts (horizontal) into neighbours, both sides
+      k = i * 8;
+      [-1, 1].forEach((s, si) => [[PY * 0.25, hz], [-PY * 0.25, hz], [PY * 0.25, -hz], [-PY * 0.25, -hz]].forEach(([dy, dz], j) =>
+        put(iBh, k + si * 4 + j, cx + s * (hx + 0.015), cy + dy, cz + dz)));
+      d.root.position.set(cx, cy, cz);
+    });
+    [iH, iV, iZ, iShelf, iPan, iBv, iBh].forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    topCap.position.set(0, BASE + H + 0.07 + (ROWS - 1) * g + (g > 0 ? g : 0), ZC);
+  }
+  placeModules(0);
+
+  // ---------- Particles (rain drops / wind streaks) ----------
+  const NP = 520;
+  const pPos = new Float32Array(NP * 6);
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.LineBasicMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0, depthWrite: false });
+  scene.add(new THREE.LineSegments(pGeo, pMat));
+  const parts = Array.from({ length: NP }, () => ({ x: 0, y: -10, z: 0, vx: 0, vy: 0, on: false }));
+
+  // ---------- State ----------
+  const S = {
+    mode: 'sun',
+    sunTime: 9.5, sunPlay: !reduce,
+    windSpeed: 8, windDir: 240,
+    rainRate: 18, rainSlant: 12,
+    heatTemp: 32,
+  };
+  const ripples = [];
+  const addRipple = (x, y, str = 1) => { ripples.push({ x, y, t0: clock, str }); if (ripples.length > 48) ripples.shift(); };
+
+  // ---------- Helpers ----------
+  const clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const tmpV = new THREE.Vector3();
+  function celestial(h) {
+    h = ((h % 24) + 24) % 24;
+    const day = h >= 6 && h < 18;
+    const p = day ? (h - 6) / 12 : ((h + 6) % 24) / 12;
+    const v = new THREE.Vector3(-Math.cos(p * Math.PI) * 1.1, Math.sin(p * Math.PI) * 0.95 + 0.05, 0.75).normalize();
+    return { dir: v, day, el: Math.asin(v.y), p };
+  }
+  const compass = d => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d / 45) % 8];
+  const fmtTime = h => { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; };
+
+  const warm = new THREE.Color(0xffc98a), cool = new THREE.Color(0xd9e4ff), hot = new THREE.Color(0xff8a3c);
+  const emberCol = new THREE.Color(1, 0.36, 0.08), brassCol = new THREE.Color(0.95, 0.72, 0.4);
+
+  // ---------- Mode targets ----------
+  function target(d, t, env) {
+    let yaw = 0, pitch = 0, glow = 0;
+    const m = S.mode;
+    if (m === 'sun') {
+      const lag = (d.u + 1) * 0.55 + (d.v + 1) * 0.15;
+      const cel = celestial(S.sunTime - lag);
+      tmpV.copy(cel.dir).multiplyScalar(cel.day ? 1 : 0.8).add({ x: 0, y: 0, z: 0.55 }).normalize();
+      yaw = Math.atan2(tmpV.x, tmpV.z);
+      pitch = -Math.asin(tmpV.y);
+    } else if (m === 'wind') {
+      const b = S.windDir * Math.PI / 180;
+      const along = -Math.sin(b), perp = Math.cos(b);
+      const sp = S.windSpeed / 25;
+      const gust = 0.6 + 0.4 * Math.sin(t * 0.7 + d.x * 0.12) * Math.sin(t * 1.31 + 0.4);
+      const amp = (0.06 + sp * 0.95) * gust;
+      const ph = (d.x * Math.sign(along || 1) * 0.55 + d.y * 0.12) - t * (1 + sp * 4) ;
+      yaw = amp * Math.sin(ph) * (0.35 + 0.65 * Math.abs(along));
+      pitch = amp * 0.55 * Math.sin(ph * 0.7 + 1.3) + perp * sp * 0.35 * gust;
+    } else if (m === 'rain') {
+      const k = S.rainRate / 50;
+      pitch = 0.18 + k * 0.45 + 0.04 * Math.sin(t * 2 + d.x);
+      yaw = (S.rainSlant / 40) * 0.35 + 0.03 * Math.sin(t * 1.4 + d.y * 0.8);
+    } else if (m === 'heat') {
+      const hf = S.heatTemp / 45;
+      const T = lerp(10, 3.6, hf);
+      const br = Math.sin(t * 2 * Math.PI / T);
+      let local = 0;
+      env.hot.forEach(hp => { local += Math.exp(-((d.x - hp.x) ** 2 + (d.y - hp.y) ** 2) / 10); });
+      local = Math.min(local, 1.2);
+      const amp = 0.08 + 0.55 * hf * (0.45 + local);
+      yaw = br * amp * d.u;
+      pitch = -br * amp * 0.45 * d.v - local * hf * 0.35;
+      glow = local * hf * (0.55 + 0.45 * br);
+    } else if (m === 'compose') {
+      const p = C.live[d.r * COLS + d.c];
+      yaw = p[0] * Math.PI / 180;
+      pitch = -p[1] * Math.PI / 180;
+    } else {
+      yaw = 0.14 * Math.sin(t * 0.8 + d.u * 1.6);
+      pitch = 0.09 * Math.sin(t * 0.6 + d.v * 2.1);
+    }
+    // underlying rhythm, always present
+    const rh = m === 'compose' ? 0.4 : 1;
+    yaw += rh * 0.035 * Math.sin(t * 0.5 + d.u * 2 + d.v);
+    pitch += rh * 0.025 * Math.sin(t * 0.43 + d.v * 2.4);
+
+    // visitor pulses
+    let rg = 0;
+    for (const rp of ripples) {
+      const age = t - rp.t0; if (age > 4.5) continue;
+      const dx = d.x - rp.x, dy = d.y - rp.y, dd = Math.hypot(dx, dy);
+      const ring = Math.exp(-((dd - age * 7.5) ** 2) / 2.6) * rp.str * (1 - age / 4.5);
+      yaw += ring * 0.95 * dx / (dd + 0.6);
+      pitch -= ring * 0.95 * dy / (dd + 0.6);
+      rg += ring;
+    }
+    return { yaw: clamp(yaw, -MAXA, MAXA), pitch: clamp(pitch, -MAXA, MAXA), glow, rg: Math.min(rg, 1) };
+  }
+
+  // ---------- Particles ----------
+  let spawnAcc = 0;
+  function updateParticles(dt) {
+    const m = S.mode;
+    const rain = m === 'rain', wind = m === 'wind';
+    pMat.opacity = lerp(pMat.opacity, rain ? 0.55 : wind ? 0.22 * (S.windSpeed / 25 + 0.2) : 0, Math.min(1, dt * 3));
+    pMat.color.set(rain ? 0xcfe0ff : 0xf3e8d8);
+    let rate = 0;
+    if (rain) rate = S.rainRate * 9;
+    if (wind) rate = S.windSpeed * 5;
+    spawnAcc += rate * dt;
+    for (const p of parts) {
+      if (!p.on && spawnAcc >= 1) {
+        spawnAcc -= 1; p.on = true;
+        if (rain) {
+          const sl = Math.tan(S.rainSlant * Math.PI / 180);
+          p.vy = -(20 + Math.random() * 6); p.vx = -p.vy * sl;
+          p.x = (Math.random() - 0.5) * (W + 6) - sl * 8; p.y = H + BASE + 3 + Math.random() * 3; p.z = 0.15 + Math.random() * 0.7;
+          p.kind = 'rain';
+        } else {
+          const b = S.windDir * Math.PI / 180, along = -Math.sin(b) || 0.3;
+          p.vx = Math.sign(along) * (4 + S.windSpeed * 1.4) * (0.7 + Math.random() * 0.6); p.vy = (Math.random() - 0.5) * 0.6;
+          p.x = -Math.sign(along) * (W / 2 + 4 + Math.random() * 4); p.y = BASE + Math.random() * H; p.z = 0.6 + Math.random() * 3.5;
+          p.kind = 'wind';
+        }
+      }
+      if (!p.on) continue;
+      const py = p.y;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.kind === 'rain' && p.z < 0.9) {
+        // hit test row crossings
+        for (let r = 0; r < ROWS; r++) {
+          const ry = BASE + PY * (r + 0.5);
+          if (py > ry && p.y <= ry) {
+            const c = Math.round((p.x + W / 2) / PX - 0.5);
+            if (c >= 0 && c < COLS) {
+              const d = diskAt(r, c);
+              if (Math.abs(p.x - d.x) < R * 0.9) {
+                d.vp += 2.2 + Math.random() * 1.5;
+                d.vy += (Math.random() - 0.5) * 1.6;
+                if (Math.random() < 0.55) { p.on = false; break; }
+              }
+            }
+          }
+        }
+      }
+      if (p.y < 0 || Math.abs(p.x) > W / 2 + 12 || (p.kind === 'rain' && !rain) || (p.kind === 'wind' && !wind)) p.on = false;
+    }
+    for (let i = 0; i < NP; i++) {
+      const p = parts[i], o = i * 6;
+      if (!p.on) { pPos.fill(-99, o, o + 6); continue; }
+      const len = p.kind === 'rain' ? 0.022 : 0.12;
+      pPos[o] = p.x; pPos[o + 1] = p.y; pPos[o + 2] = p.z;
+      pPos[o + 3] = p.x - p.vx * len; pPos[o + 4] = p.y - p.vy * len; pPos[o + 5] = p.z;
+    }
+    pGeo.attributes.position.needsUpdate = true;
+  }
+
+  // ---------- Lighting per mode ----------
+  function updateLights(dt, t, env) {
+    const k = Math.min(1, dt * 2.5);
+    const m = S.mode;
+    let skyCol = new THREE.Color(0xfff0dc), skyI = 0.55, skyPos = new THREE.Vector3(6, 22, 14);
+    let spotCol = warm.clone(), spotI = 2.2, orbOn = false;
+    if (m === 'sun') {
+      const cel = celestial(S.sunTime);
+      orbOn = true;
+      skyPos.copy(cel.dir).multiplyScalar(32).add(new THREE.Vector3(0, CY, 0));
+      if (cel.day) { const e = Math.sin(cel.p * Math.PI); skyCol.set(0xffd9a8).lerp(new THREE.Color(0xfff6e8), e); skyI = 0.6 + 1.6 * e; spotI = 1.3; orb.material.color.set(0xffdca0); }
+      else { skyCol.set(0xa9bcff); skyI = 0.35 + 0.35 * Math.sin(cel.p * Math.PI); spotI = 1.0; spotCol = cool.clone(); orb.material.color.set(0xdfe6ff); }
+      orb.position.copy(cel.dir).multiplyScalar(44).add(new THREE.Vector3(0, CY, 0));
+    } else if (m === 'rain') { skyCol.set(0xbcc9da); skyI = 0.35; spotCol = new THREE.Color(0xe7ecf5); spotI = 1.7; }
+    else if (m === 'heat') { const hf = S.heatTemp / 45; spotCol = warm.clone().lerp(hot, hf); spotI = 1.8 + hf * 1.4; skyCol.set(0xffc69a); skyI = 0.4; }
+    else if (m === 'wind') { skyI = 0.5; spotI = 2.0; }
+    orb.visible = orbOn;
+    sky.color.lerp(skyCol, k); sky.intensity = lerp(sky.intensity, skyI, k);
+    sky.position.lerp(skyPos, k);
+    spots.forEach((s, i) => {
+      s.color.lerp(spotCol, k);
+      const flick = m === 'heat' ? 0.15 * Math.sin(t * 1.7 + i) : 0;
+      s.intensity = lerp(s.intensity, spotI + flick, k);
+    });
+  }
+
+  // ---------- Loop ----------
+  let clock = 0, last = performance.now(), readTimer = 0;
+  const env = { hot: [{ x: 0, y: 0 }, { x: 0, y: 0 }] };
+  function frame(now) {
+    let dt = Math.min(0.033, (now - last) / 1000); last = now;
+    if (reduce) dt *= 0.5;
+    clock += dt;
+    const t = clock;
+
+    if (S.mode === 'sun' && S.sunPlay) { S.sunTime = (S.sunTime + dt * 0.55) % 24; ui.sunTime.value = S.sunTime; }
+    updateCompose(dt);
+    updateExplode(dt);
+    env.hot[0].x = Math.sin(t * 0.17) * W * 0.36; env.hot[0].y = CY + Math.sin(t * 0.23 + 1) * H * 0.32;
+    env.hot[1].x = Math.cos(t * 0.13 + 2) * W * 0.4; env.hot[1].y = CY + Math.cos(t * 0.19) * H * 0.3;
+
+    const kS = 13, cS = 5.2;
+    for (const d of disks) {
+      const tg = target(d, t, env);
+      d.vy += (kS * (tg.yaw - d.yaw) - cS * d.vy) * dt;
+      d.vp += (kS * (tg.pitch - d.pitch) - cS * d.vp) * dt;
+      d.yaw += d.vy * dt; d.pitch += d.vp * dt;
+      d.yaw = clamp(d.yaw, -MAXA, MAXA); d.pitch = clamp(d.pitch, -MAXA, MAXA);
+      // pan motor turns the yoke, tilt motor turns the through-axle; both disks ride the same axle
+      d.yawG.rotation.y = d.yaw; d.pitchG.rotation.x = d.pitch;
+      d.glow = lerp(d.glow, tg.glow, Math.min(1, dt * 3));
+      d.mat.emissive.copy(emberCol).multiplyScalar(d.glow * 0.55).add(brassCol.clone().multiplyScalar(tg.rg * 0.35));
+      d.bmat.emissive.copy(d.mat.emissive);
+    }
+    updateParticles(dt);
+    updateLights(dt, t, env);
+
+    readTimer -= dt;
+    if (readTimer <= 0) { readTimer = 0.25; writeReadout(); ui.sunTimeOut.textContent = fmtTime(S.sunTime); }
+
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- UI ----------
+  const $ = id => document.getElementById(id);
+  const ui = {
+    sunTime: $('sunTime'), sunTimeOut: $('sunTimeOut'), sunPlay: $('sunPlay'),
+    windSpeed: $('windSpeed'), windDir: $('windDir'), rainRate: $('rainRate'), rainSlant: $('rainSlant'), heatTemp: $('heatTemp'),
+    readout: $('readout')
+  };
+  const outs = {
+    windSpeed: v => `${v} m/s`, windDir: v => `${compass(v)} ${v}°`,
+    rainRate: v => `${v} mm/h`, rainSlant: v => `${v > 0 ? '+' : ''}${v}°`, heatTemp: v => `${v} °C`
+  };
+  Object.keys(outs).forEach(k => {
+    const el = ui[k], out = $(k + 'Out');
+    const sync = () => { S[k] = parseFloat(el.value); out.textContent = outs[k](S[k]); };
+    el.addEventListener('input', sync); sync();
+  });
+  ui.sunTime.addEventListener('input', () => { S.sunTime = parseFloat(ui.sunTime.value); ui.sunTimeOut.textContent = fmtTime(S.sunTime); });
+  ui.sunTimeOut.textContent = fmtTime(S.sunTime);
+  const syncPlay = () => ui.sunPlay.textContent = S.sunPlay ? 'Pause cycle' : 'Play cycle';
+  ui.sunPlay.addEventListener('click', () => { S.sunPlay = !S.sunPlay; syncPlay(); });
+  syncPlay();
+
+  document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => {
+    S.mode = b.dataset.mode;
+    document.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    ['sun', 'wind', 'rain', 'heat', 'audience', 'compose'].forEach(m => { $('p-' + m).hidden = m !== S.mode; });
+    writeReadout();
+  }));
+
+  function writeReadout() {
+    const m = S.mode;
+    let s = '';
+    if (m === 'sun') { const c = celestial(S.sunTime); s = `${c.day ? 'SUN' : 'MOON'} · ELEVATION ${Math.round(c.el * 180 / Math.PI)}° · ${fmtTime(S.sunTime)}`; }
+    else if (m === 'wind') s = `WIND · ${S.windSpeed} M/S FROM ${compass(S.windDir)} · ${S.windSpeed > 14 ? 'GUSTING' : S.windSpeed > 5 ? 'STEADY' : 'CALM'}`;
+    else if (m === 'rain') s = `RAIN · ${S.rainRate} MM/H · ${S.rainRate > 30 ? 'HEAVY' : S.rainRate > 8 ? 'MODERATE' : S.rainRate > 0 ? 'LIGHT' : 'DRY'}`;
+    else if (m === 'heat') s = `HEAT · ${S.heatTemp} °C · BREATH ${lerp(10, 3.6, S.heatTemp / 45).toFixed(1)} S`;
+    else if (m === 'compose') s = C.playing ? `COMPOSE · PLAYING KEYFRAME ${C.cur + 1} OF ${C.keys.length}` : `COMPOSE · EDITING · ${C.keys.length} KEYFRAME${C.keys.length === 1 ? '' : 'S'}`;
+    else s = `VISITOR · ${ripples.filter(r => clock - r.t0 < 4.5).length} ACTIVE PULSES`;
+    ui.readout.textContent = s;
+  }
+
+  // gestures
+  const timers = [];
+  const queue = (fn, ms) => timers.push(setTimeout(fn, ms));
+  document.querySelectorAll('[data-gesture]').forEach(b => b.addEventListener('click', () => {
+    const g = b.dataset.gesture;
+    if (g === 'ripple') addRipple((Math.random() - 0.5) * W * 0.6, CY + (Math.random() - 0.5) * H * 0.5, 1.1);
+    if (g === 'sweep') for (let i = 0; i <= 16; i++) queue(() => addRipple(-W / 2 + i * W / 16, CY + Math.sin(i * 0.5) * 2.5, 0.7), i * 80);
+    if (g === 'spiral') for (let i = 0; i < 22; i++) queue(() => { const a = i * 0.62, rr = 0.4 + i * 0.34; addRipple(Math.cos(a) * rr * 1.4, CY + Math.sin(a) * rr, 0.6); }, i * 95);
+  }));
+
+  // pointer on wall
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const wallPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();
+  function wallPoint(e) {
+    const rc = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (!ray.ray.intersectPlane(wallPlane, hit)) return null;
+    if (Math.abs(hit.x) > W / 2 + 0.3 || hit.y < BASE - 0.3 || hit.y > BASE + H + 0.3) return null;
+    return hit.clone();
+  }
+  const backPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -BZ);
+  const _wallPoint = wallPoint;
+  wallPoint = function (e) {
+    const front = _wallPoint(e);
+    const toFront = camera.position.z > (BZ / 2);
+    if (toFront) return front;
+    if (!ray.ray.intersectPlane(backPlane, hit)) return null;
+    if (Math.abs(hit.x) > W / 2 + 0.3 || hit.y < BASE - 0.3 || hit.y > BASE + H + 0.3) return null;
+    return hit.clone();
+  };
+  let down = null, painting = false, lastPaint = 0;
+  canvas.addEventListener('pointerdown', e => {
+    down = { x: e.clientX, y: e.clientY };
+    if (S.mode === 'audience') {
+      const p = wallPoint(e);
+      if (p) { painting = true; controls.enabled = false; addRipple(p.x, p.y, 1); lastPaint = performance.now(); }
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!painting) return;
+    const now = performance.now();
+    if (now - lastPaint < 70) return;
+    const p = wallPoint(e); if (p) { addRipple(p.x, p.y, 0.55); lastPaint = now; }
+  });
+  window.addEventListener('pointerup', e => {
+    if (down && !painting && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) {
+      const p = wallPoint(e); if (p) addRipple(p.x, p.y, 1);
+    }
+    painting = false; controls.enabled = true; down = null;
+  });
+
+  // ---------- Structure view ----------
+  const V = { disks: true, mech: true, explode: 0, explodeTo: 0 };
+  function bindToggle(id, fn) {
+    const b = $(id);
+    b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); fn(on); });
+  }
+  bindToggle('tDisks', on => { V.disks = on; disks.forEach(d => d.discMeshes.forEach(m => { m.visible = on; })); });
+  bindToggle('tMech', on => { V.mech = on; iPan.visible = on; disks.forEach(d => d.mechMeshes.forEach(m => { m.visible = on; })); });
+  bindToggle('tExplode', on => { V.explodeTo = on ? 0.45 : 0; });
+  function updateExplode(dt) {
+    if (Math.abs(V.explode - V.explodeTo) < 0.0005) return;
+    V.explode = lerp(V.explode, V.explodeTo, Math.min(1, dt * 3.5));
+    if (Math.abs(V.explode - V.explodeTo) < 0.001) V.explode = V.explodeTo;
+    placeModules(V.explode);
+  }
+
+  // ---------- Compose ----------
+  const NC = ROWS * COLS;
+  const zeros = () => Array.from({ length: NC }, () => [0, 0]);
+  const copyCells = a => a.map(p => [p[0], p[1]]);
+  const STORE = 'breathe-wall-movements-v1';
+  const C = { brush: 'up', tilt: 35, moveDur: 2.5, pose: zeros(), live: zeros(), keys: [], sel: -1, playing: false, playT: 0, cur: 0, saved: [] };
+  function fillPose(kind, A, base) {
+    const out = zeros();
+    disks.forEach((d, i) => {
+      if (kind === 'wave') out[i] = [A * Math.sin(d.u * Math.PI), A * 0.35 * Math.cos(d.u * Math.PI)];
+      else if (kind === 'wave2') out[i] = [-A * Math.sin(d.u * Math.PI), -A * 0.35 * Math.cos(d.u * Math.PI)];
+      else if (kind === 'rings') { const m = Math.hypot(d.u, d.v) || 1; out[i] = [A * d.u / Math.max(m, 0.4) * Math.min(m, 1), A * d.v / Math.max(m, 0.4) * Math.min(m, 1)]; }
+      else if (kind === 'checker') out[i] = [0, ((d.r + d.c) % 2 ? A : -A)];
+      else if (kind === 'invert') out[i] = [-base[i][0], -base[i][1]];
+    });
+    return out;
+  }
+  // example movement so the tab opens with something to play
+  const example = { name: 'Tide (example)', example: true, keys: [
+    { cells: fillPose('wave', 35), dur: 2.5 },
+    { cells: fillPose('wave2', 35), dur: 2.5 },
+    { cells: fillPose('rings', 30), dur: 3 },
+    { cells: fillPose('checker', 25), dur: 2 },
+  ] };
+  try { C.saved = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { C.saved = []; }
+  const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(C.saved)); } catch (e) {} };
+  C.keys = example.keys.map(k => ({ cells: copyCells(k.cells), dur: k.dur }));
+  C.sel = 0; C.pose = copyCells(C.keys[0].cells);
+
+  const gridEl = $('grid'), cellEls = new Array(NC);
+  for (let gr = 0; gr < ROWS; gr++) for (let c = 0; c < COLS; c++) {
+    const r = ROWS - 1 - gr, i = r * COLS + c;
+    const el = document.createElement('div');
+    el.className = 'cell'; el.dataset.i = i;
+    el.appendChild(document.createElement('i'));
+    gridEl.appendChild(el); cellEls[i] = el;
+  }
+  function renderGrid(src) {
+    const p = src || C.pose;
+    for (let i = 0; i < NC; i++) {
+      const [fx, fy] = p[i];
+      cellEls[i].firstChild.style.transform = `translate(${(fx / 50) * 85}%, ${(-fy / 50) * 85}%)`;
+    }
+  }
+  const brushVal = () => {
+    const A = C.tilt;
+    return { up: [0, A], down: [0, -A], left: [-A, 0], right: [A, 0], flat: [0, 0] }[C.brush];
+  };
+  let gridPaint = false;
+  function paintAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el || !el.classList.contains('cell')) return;
+    const i = +el.dataset.i, v = brushVal();
+    C.pose[i] = [v[0], v[1]];
+    renderGrid();
+  }
+  gridEl.addEventListener('pointerdown', e => { e.preventDefault(); stopPlay(); gridPaint = true; paintAt(e.clientX, e.clientY); });
+  gridEl.addEventListener('pointermove', e => { if (gridPaint) paintAt(e.clientX, e.clientY); });
+  addEventListener('pointerup', () => { gridPaint = false; });
+
+  document.querySelectorAll('[data-brush]').forEach(b => b.addEventListener('click', () => {
+    C.brush = b.dataset.brush;
+    document.querySelectorAll('[data-brush]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  const tiltEl = $('tilt'), moveEl = $('moveDur');
+  const syncTilt = () => { C.tilt = +tiltEl.value; $('tiltOut').textContent = `${C.tilt}°`; };
+  const syncMove = () => { C.moveDur = +moveEl.value; $('moveDurOut').textContent = `${C.moveDur.toFixed(1)} s`; };
+  tiltEl.addEventListener('input', syncTilt); moveEl.addEventListener('input', syncMove);
+  syncTilt(); syncMove();
+
+  document.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => {
+    stopPlay();
+    const k = b.dataset.fill;
+    C.pose = k === 'clear' ? zeros() : fillPose(k, C.tilt, C.pose);
+    renderGrid();
+  }));
+
+  const keysEl = $('keys'), playBtn = $('playSeq');
+  function renderKeys() {
+    keysEl.innerHTML = '';
+    if (!C.keys.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'No keyframes yet. Paint a pose and add it.'; keysEl.appendChild(p); return; }
+    C.keys.forEach((k, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'key' + (i === C.sel ? ' on' : '') + (C.playing && i === C.cur ? ' live' : '');
+      b.innerHTML = `K${i + 1} · ${k.dur.toFixed(1)}s <span role="button" aria-label="Remove keyframe ${i + 1}">×</span>`;
+      b.addEventListener('click', e => {
+        if (e.target.getAttribute('role') === 'button') {
+          C.keys.splice(i, 1);
+          if (C.sel >= C.keys.length) C.sel = C.keys.length - 1;
+          if (!C.keys.length) stopPlay();
+          renderKeys(); return;
+        }
+        stopPlay();
+        C.sel = i; C.pose = copyCells(k.cells);
+        moveEl.value = k.dur; syncMove();
+        renderGrid(); renderKeys();
+      });
+      keysEl.appendChild(b);
+    });
+  }
+  $('addKey').addEventListener('click', () => {
+    C.keys.push({ cells: copyCells(C.pose), dur: C.moveDur });
+    C.sel = C.keys.length - 1; renderKeys();
+  });
+  $('updKey').addEventListener('click', () => {
+    if (C.sel < 0 || !C.keys[C.sel]) return;
+    C.keys[C.sel] = { cells: copyCells(C.pose), dur: C.moveDur }; renderKeys();
+  });
+  function stopPlay() {
+    if (!C.playing) return;
+    C.playing = false; playBtn.textContent = 'Play'; renderKeys(); renderGrid();
+  }
+  function startPlay() {
+    if (!C.keys.length) return;
+    C.playing = true; C.playT = 0; C.cur = 0; playBtn.textContent = 'Stop'; renderKeys();
+  }
+  playBtn.addEventListener('click', () => C.playing ? stopPlay() : startPlay());
+
+  const smooth = x => x * x * (3 - 2 * x);
+  let gridTick = 0;
+  function updateCompose(dt) {
+    if (!C.playing || !C.keys.length) { C.live = C.pose; return; }
+    C.playT += dt;
+    const total = C.keys.reduce((s, k) => s + k.dur, 0);
+    let tau = C.playT % total, i = 0;
+    while (tau > C.keys[i].dur) { tau -= C.keys[i].dur; i++; }
+    const a = C.keys[i], b = C.keys[(i + 1) % C.keys.length];
+    const e = smooth(clamp((tau / a.dur - 0.2) / 0.8, 0, 1)); // short hold, then ease
+    const out = C.live === C.pose ? zeros() : C.live;
+    for (let j = 0; j < NC; j++) { out[j][0] = lerp(a.cells[j][0], b.cells[j][0], e); out[j][1] = lerp(a.cells[j][1], b.cells[j][1], e); }
+    C.live = out;
+    if (i !== C.cur) { C.cur = i; renderKeys(); }
+    gridTick -= dt;
+    if (gridTick <= 0 && S.mode === 'compose') { gridTick = 0.08; renderGrid(C.live); }
+  }
+
+  const savedEl = $('saved');
+  function renderSaved() {
+    savedEl.innerHTML = '<h3>Saved movements</h3>';
+    const all = [example, ...C.saved];
+    all.forEach((s, idx) => {
+      const row = document.createElement('div'); row.className = 'srow';
+      const name = document.createElement('b'); name.textContent = s.name;
+      const meta = document.createElement('small'); meta.textContent = `${s.keys.length} kf`;
+      const load = document.createElement('button'); load.type = 'button'; load.textContent = 'Load';
+      const play = document.createElement('button'); play.type = 'button'; play.textContent = 'Play';
+      const use = () => { stopPlay(); C.keys = s.keys.map(k => ({ cells: copyCells(k.cells), dur: k.dur })); C.sel = 0; C.pose = copyCells(C.keys[0].cells); renderGrid(); renderKeys(); };
+      load.addEventListener('click', use);
+      play.addEventListener('click', () => { use(); startPlay(); });
+      row.append(name, meta, load, play);
+      if (!s.example) {
+        const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete';
+        del.addEventListener('click', () => {
+          if (del.dataset.arm) { C.saved.splice(idx - 1, 1); persist(); renderSaved(); }
+          else { del.dataset.arm = '1'; del.textContent = 'Confirm'; setTimeout(() => { if (del.isConnected) { delete del.dataset.arm; del.textContent = 'Delete'; } }, 2500); }
+        });
+        row.append(del);
+      }
+      savedEl.appendChild(row);
+    });
+  }
+  $('saveSeq').addEventListener('click', () => {
+    if (!C.keys.length) return;
+    const nameEl = $('seqName');
+    const name = nameEl.value.trim() || `Movement ${C.saved.length + 1}`;
+    const existing = C.saved.findIndex(s => s.name === name);
+    const entry = { name, keys: C.keys.map(k => ({ cells: copyCells(k.cells), dur: k.dur })) };
+    if (existing >= 0) C.saved[existing] = entry; else C.saved.push(entry);
+    persist(); renderSaved();
+    nameEl.value = '';
+    ui.readout.textContent = `SAVED · ${name.toUpperCase()}`; readTimer = 2;
+  });
+  renderGrid(); renderKeys(); renderSaved();
+
+  // resize
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = w < 560 ? 56 : 40;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize); resize();
+  writeReadout();
+  requestAnimationFrame(frame);
+})();
+</script>
